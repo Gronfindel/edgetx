@@ -372,7 +372,7 @@ void LogsDialog::exportToGoogleEarth()
 
   // file header
   outputStream << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\">\n";
-  outputStream << "\t<Document>\n\t\t<name>" << logFilename << "</name>\n";
+  outputStream << "\t<Document>\n\t\t<name>" << logFilename.toHtmlEscaped() << "</name>\n";
   outputStream << "\t\t<Style id=\"multiTrack_n\">\n\t\t\t<IconStyle>\n\t\t\t\t<Icon>\n\t\t\t\t\t<href>" << geIconFilename << "</href>\n\t\t\t\t</Icon>\n\t\t\t</IconStyle>\n\t\t\t<LineStyle>\n\t\t\t\t<color>991081f4</color>\n\t\t\t\t<width>6</width>\n\t\t\t</LineStyle>\n\t\t</Style>\n";
   outputStream << "\t\t<Style id=\"multiTrack_h\">\n\t\t\t<IconStyle>\n\t\t\t\t<scale>0</scale>\n\t\t\t\t<Icon>\n\t\t\t\t\t<href>" << geIconFilename << "</href>\n\t\t\t\t</Icon>\n\t\t\t</IconStyle>\n\t\t\t<LineStyle>\n\t\t\t\t<color>991081f4</color>\n\t\t\t\t<width>8</width>\n\t\t\t</LineStyle>\n\t\t</Style>\n";
   outputStream << "\t\t<StyleMap id=\"multiTrack\">\n\t\t\t<Pair>\n\t\t\t\t<key>normal</key>\n\t\t\t\t<styleUrl>#multiTrack_n</styleUrl>\n\t\t\t</Pair>\n\t\t\t<Pair>\n\t\t\t\t<key>highlight</key>\n\t\t\t\t<styleUrl>#multiTrack_h</styleUrl>\n\t\t\t</Pair>\n\t\t</StyleMap>\n";
@@ -385,9 +385,9 @@ void LogsDialog::exportToGoogleEarth()
     QString origName = logData.headers.at(*i);
     QString safeName = origName;
     safeName.replace(" ","_");
-    outputStream << "\t\t\t<gx:SimpleArrayField name=\""<< safeName <<"\" ";
+    outputStream << "\t\t\t<gx:SimpleArrayField name=\""<< safeName.toHtmlEscaped() <<"\" ";
     outputStream << "type=\"string\"";   // additional fields have fixed type: string
-    outputStream << ">\n\t\t\t\t<displayName>" << origName << "</displayName>\n\t\t\t</gx:SimpleArrayField>\n";
+    outputStream << ">\n\t\t\t\t<displayName>" << origName.toHtmlEscaped() << "</displayName>\n\t\t\t</gx:SimpleArrayField>\n";
   }
 
   QString planeName;
@@ -398,7 +398,7 @@ void LogsDialog::exportToGoogleEarth()
   }
 
   outputStream << "\t\t</Schema>\n";
-  outputStream << "\t\t<Folder>\n\t\t\t<name>Log Data</name>\n\t\t\t<Placemark>\n\t\t\t\t<name>" << planeName << "</name>";
+  outputStream << "\t\t<Folder>\n\t\t\t<name>Log Data</name>\n\t\t\t<Placemark>\n\t\t\t\t<name>" << planeName.toHtmlEscaped() << "</name>";
   outputStream << "\n\t\t\t\t<styleUrl>#multiTrack</styleUrl>";
   outputStream << "\n\t\t\t\t<gx:Track>\n";
   outputStream << "\n\t\t\t\t\t<altitudeMode>absolute</altitudeMode>\n";
@@ -427,7 +427,7 @@ void LogsDialog::exportToGoogleEarth()
     outputStream << "\t\t\t\t\t\t\t<gx:SimpleArrayData name=\"GPSSpeed\">\n";
 
     for (int i = 1; i < n; i++) {
-      outputStream << "\t\t\t\t\t\t\t\t<gx:value>"<< logData.text(dataPoints.at(i), speedcol) <<"</gx:value>\n";
+      outputStream << "\t\t\t\t\t\t\t\t<gx:value>"<< logData.text(dataPoints.at(i), speedcol).toHtmlEscaped() <<"</gx:value>\n";
     }
     outputStream << "\t\t\t\t\t\t\t</gx:SimpleArrayData>\n";
   }
@@ -436,10 +436,10 @@ void LogsDialog::exportToGoogleEarth()
   for (auto i = extradataCols.cbegin(), end = extradataCols.cend(); i != end; ++i) {
     QString safeName = logData.headers.at(*i);
     safeName.replace(" ","_");
-    outputStream << "\t\t\t\t\t\t\t<gx:SimpleArrayData name=\""<< safeName <<"\">\n";
+    outputStream << "\t\t\t\t\t\t\t<gx:SimpleArrayData name=\""<< safeName.toHtmlEscaped() <<"\">\n";
 
     for (int j = 1; j < n; j++) {
-      outputStream << "\t\t\t\t\t\t\t\t<gx:value>"<< logData.text(dataPoints.at(j), *i) <<"</gx:value>\n";
+      outputStream << "\t\t\t\t\t\t\t\t<gx:value>"<< logData.text(dataPoints.at(j), *i).toHtmlEscaped() <<"</gx:value>\n";
     }
 
     outputStream << "\t\t\t\t\t\t\t</gx:SimpleArrayData>\n";
@@ -626,80 +626,7 @@ void LogsDialog::fileOpen()
       result->error = file.errorString();
       return;
     }
-    const qint64 fileSize = file.size();
-    const QByteArray firstLine = file.readLine();
-    if (!firstLine.startsWith("Date,Time")) {
-      result->error = QObject::tr("The log must start with Date,Time.");
-      return;
-    }
-    file.reset();
-    int numFields = -1;
-    int lines = -1;
-    QDateTime lastValue;
-    QHash<QString, quint32> formats;
-    while (!file.atEnd()) {
-      if (result->cancelled.load()) return;
-      const QString line = QString::fromUtf8(file.readLine()).trimmed();
-      QStringList columns = line.split(',');
-      if (numFields == -1) numFields = columns.count();
-      if (columns.count() == numFields) {
-        if (lines == -1) {
-          result->data.headers = QStringList("MSecsSinceEpoch") << columns;
-        } else {
-          const QStringList date = columns.at(0).split('-');
-          const QStringList time = columns.at(1).split(':');
-          QStringList seconds;
-          if (time.count() == 3) {
-            seconds = time.at(2).split('.');
-            if (seconds.count() == 1) seconds.append("0");
-          }
-          if (date.count() == 3 && time.count() == 3 && seconds.count() == 2) {
-            const QDate d(date.at(0).toInt(), date.at(1).toInt(), date.at(2).toInt());
-            const QTime t(time.at(0).toInt(), time.at(1).toInt(), seconds.at(0).toInt(), seconds.at(1).toInt());
-            const QDateTime dt(d, t);
-            if (!lastValue.isValid() || lastValue.secsTo(dt) > 60)
-              result->sessionOffsets.append(result->data.rows.size());
-            lastValue = dt;
-            QVector<QVariant> row;
-            row.reserve(columns.size() + 1);
-            row.append(dt.toMSecsSinceEpoch());
-            QVector<quint32> rowFormats;
-            rowFormats.reserve(columns.size() + 1);
-            rowFormats.append(0);
-            for (int col = 0; col < columns.size(); ++col) {
-              bool isNumber = false;
-              const double number = col >= 2 ? columns.at(col).toDouble(&isNumber) : 0.0;
-              row.append(isNumber ? QVariant(number) : QVariant(columns.at(col)));
-              quint32 format = 0;
-              if (isNumber && row.last().toString() != columns.at(col)) {
-                auto it = formats.constFind(columns.at(col));
-                if (it == formats.constEnd()) {
-                  result->data.formattedNumbers.append(columns.at(col));
-                  format = static_cast<quint32>(result->data.formattedNumbers.size());
-                  formats.insert(columns.at(col), format);
-                } else {
-                  format = it.value();
-                }
-              }
-              rowFormats.append(format);
-            }
-            result->data.rows.append(std::move(row));
-            result->data.numericFormats.append(std::move(rowFormats));
-          } else {
-            ++result->invalidLines;
-          }
-        }
-      } else {
-        ++result->invalidLines;
-      }
-      ++lines;
-      if ((lines & 1023) == 0 && fileSize > 0)
-        result->progress.store(static_cast<int>(file.pos() * 100 / fileSize));
-    }
-    result->totalLines = lines;
-    if (result->data.rows.isEmpty()) result->error = QObject::tr("The log contains no data rows.");
-    else result->sessionOffsets.append(result->data.rows.size());
-    result->progress.store(100);
+    parseLogCsv(file, *result);
   });
   connect(loadThread, &QThread::finished, this, [this, result]() {
     QThread *finishedThread = loadThread;
@@ -771,7 +698,7 @@ void LogsDialog::finishLoad(bool success, bool cancelled)
     loadElapsedMs = loadTimer.elapsed();
     tableReadyAt = QDateTime::currentDateTime();
     updateTimingLabel();
-    if (errors > 1)
+    if (errors > 0)
       QMessageBox::warning(this, CPN_STR_APP_NAME, tr("The selected logfile contains %1 invalid lines out of  %2 total lines").arg(errors).arg(lines));
   } else {
     loadTimer.invalidate();
@@ -844,7 +771,14 @@ void LogsDialog::saveSession()
       QTextStream output(&data);
       int numRecords = sessionCsvLog.count();
       for(int i = 0; i < numRecords; i++){
-        output << sessionCsvLog[i].join(",") << '\n';
+        QStringList fields = sessionCsvLog.at(i);
+        for (QString &field : fields) {
+          if (field.contains(',') || field.contains('"') || field.contains('\n') || field.contains('\r')) {
+            field.replace('"', QStringLiteral("\"\""));
+            field = '"' + field + '"';
+          }
+        }
+        output << fields.join(',') << '\n';
       }
     }
     sessionCsvLog.clear();

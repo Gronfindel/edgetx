@@ -220,6 +220,7 @@ set(companion_NAMES
   apppreferencesdialog
   helpers_html
   labels
+  logcsv
   logsdialog
   mainwindow
   mdichild
