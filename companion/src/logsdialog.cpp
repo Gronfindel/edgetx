@@ -606,6 +606,12 @@ void LogsDialog::fileOpen()
 {
   QString fileName = QFileDialog::getOpenFileName(this, tr("Select your log file"), g.logDir());
   if (!fileName.isEmpty()) {
+    loadStartedAt = QDateTime::currentDateTime();
+    loadTimer.start();
+    loadElapsedMs = plotElapsedMs = totalElapsedMs = -1;
+    tableReadyAt = plotReadyAt = QDateTime();
+    measuringLoad = true;
+    updateTimingLabel();
     g.logDir(fileName);
     ui->FileName_LE->setText(fileName);
     //Stopwatch s1("LogViewer");
@@ -658,8 +664,32 @@ void LogsDialog::fileOpen()
       }
 
       //s1.report("Adjust headers");
+      loadElapsedMs = loadTimer.elapsed();
+      tableReadyAt = QDateTime::currentDateTime();
+      measuringLoad = false;
+      updateTimingLabel();
+    }
+    else {
+      measuringLoad = false;
+      loadTimer.invalidate();
+      ui->timingLabel->setText(tr("Load failed"));
+      ui->timingLabel->setToolTip(QString());
     }
   }
+}
+
+void LogsDialog::updateTimingLabel()
+{
+  const auto duration = [](qint64 ms) {
+    return ms < 0 ? QStringLiteral("—") : QString::number(ms / 1000.0, 'f', 3) + QStringLiteral(" s");
+  };
+  ui->timingLabel->setText(tr("Load: %1    Plot: %2    Total: %3")
+    .arg(duration(loadElapsedMs), duration(plotElapsedMs), duration(totalElapsedMs)));
+  const auto time = [](const QDateTime &value) {
+    return value.isValid() ? value.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss.zzz")) : QStringLiteral("—");
+  };
+  ui->timingLabel->setToolTip(tr("File selected: %1\nTable prepared: %2\nFirst plot rendered: %3\nTotal includes time spent selecting a field. Plot time ends after QCustomPlot renders its buffer; screen display may follow later.")
+    .arg(time(loadStartedAt), time(tableReadyAt), time(plotReadyAt)));
 }
 
 void LogsDialog::saveSession()
@@ -951,6 +981,10 @@ void LogsDialog::plotLogs()
     return;
   }
 
+  const bool measureFirstPlot = !measuringLoad && loadElapsedMs >= 0 && plotElapsedMs < 0;
+  QElapsedTimer plotTimer;
+  if (measureFirstPlot) plotTimer.start();
+
   //Stopwatch s("Plot");
   plotsCollection plots;
 
@@ -1214,6 +1248,13 @@ void LogsDialog::plotLogs()
 
   ui->customPlot->legend->setVisible(true);
   ui->customPlot->replot();
+
+  if (measureFirstPlot) {
+    plotElapsedMs = plotTimer.elapsed();
+    totalElapsedMs = loadTimer.elapsed();
+    plotReadyAt = QDateTime::currentDateTime();
+    updateTimingLabel();
+  }
 
   //s.report("Refresh graph");
 }

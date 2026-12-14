@@ -254,6 +254,8 @@
     </widget>
    </item>
    <item row="0" column="0" colspan="2">
+    <layout class="QVBoxLayout" name="fileAndTimingLayout">
+     <item>
     <layout class="QHBoxLayout" name="horizontalLayout">
      <item>
       <widget class="QLabel" name="label">
@@ -273,6 +275,18 @@
       <widget class="QPushButton" name="fileOpen_PB">
        <property name="text">
         <string>Open LogFile</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+     </item>
+     <item>
+      <widget class="QLabel" name="timingLabel">
+       <property name="text">
+        <string>Load: —    Plot: —    Total: —</string>
+       </property>
+       <property name="textFormat">
+        <enum>Qt::PlainText</enum>
        </property>
       </widget>
      </item>

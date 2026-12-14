@@ -91,6 +91,15 @@ private:
   QCPLegend *rightLegend;
   bool plotLock;
   QString logFilename;
+  QElapsedTimer loadTimer;
+  QDateTime loadStartedAt;
+  QDateTime tableReadyAt;
+  QDateTime plotReadyAt;
+  qint64 loadElapsedMs = -1;
+  qint64 plotElapsedMs = -1;
+  qint64 totalElapsedMs = -1;
+  bool measuringLoad = false;
+  void updateTimingLabel();
 
   QVarLengthArray<Qt::GlobalColor> colors;
   QPen pen;
