@@ -23,6 +23,9 @@
 
 #include <QtCore>
 #include <QDialog>
+#include <QAbstractTableModel>
+#include <memory>
+#include <atomic>
 #include "qcustomplot.h"
 
 #define INVALID_MIN 999999
@@ -32,9 +35,62 @@ namespace Ui {
   class LogsDialog;
 }
 
+struct LogData {
+  QStringList headers;
+  QVector<QVector<QVariant>> rows;
+  // Numeric cells remain doubles; shared source spellings preserve CSV formatting.
+  QVector<QVector<quint32>> numericFormats;
+  QVector<QString> formattedNumbers;
+  int count() const { return rows.size() + (headers.isEmpty() ? 0 : 1); }
+  QString text(int row, int column) const {
+    if (row == 0) return headers.at(column);
+    if (row - 1 < numericFormats.size() && column < numericFormats.at(row - 1).size()) {
+      const quint32 format = numericFormats.at(row - 1).at(column);
+      if (format > 0) return formattedNumbers.at(format - 1);
+    }
+    return rows.at(row - 1).at(column).toString();
+  }
+};
+
+class LogTableModel : public QAbstractTableModel {
+public:
+  explicit LogTableModel(QObject *parent = nullptr) : QAbstractTableModel(parent) {}
+  void setLog(const LogData *value) { beginResetModel(); dataLog = value; endResetModel(); }
+  int rowCount(const QModelIndex &parent = QModelIndex()) const override {
+    return parent.isValid() || !dataLog ? 0 : dataLog->rows.size();
+  }
+  int columnCount(const QModelIndex &parent = QModelIndex()) const override {
+    return parent.isValid() || !dataLog ? 0 : dataLog->headers.size();
+  }
+  QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override {
+    if (!dataLog || !index.isValid() || role != Qt::DisplayRole ||
+        index.row() >= dataLog->rows.size() || index.column() >= dataLog->headers.size()) return {};
+    return dataLog->text(index.row() + 1, index.column());
+  }
+  QVariant headerData(int section, Qt::Orientation orientation, int role = Qt::DisplayRole) const override {
+    if (orientation == Qt::Horizontal && role == Qt::DisplayRole && dataLog && section >= 0 && section < dataLog->headers.size())
+      return dataLog->headers.at(section);
+    return QAbstractTableModel::headerData(section, orientation, role);
+  }
+private:
+  const LogData *dataLog = nullptr;
+};
+
+struct LogLoadResult {
+  LogData data;
+  QString filename;
+  QString error;
+  int invalidLines = 0;
+  int totalLines = 0;
+  QVector<int> sessionOffsets;
+  std::atomic<int> progress{0};
+  std::atomic<bool> cancelled{false};
+};
+
 class LogsDialog : public QDialog
 {
   Q_OBJECT
+  friend struct LogDialogProbe;
 
   enum yaxes_t {
     firstLeft = 0,
@@ -85,7 +141,8 @@ private slots:
   std::pair<double, double> GetMinMaxY() const;
 
 private:
-  QList<QStringList> csvlog;
+  LogData logData;
+  LogTableModel *logTableModel = nullptr;
   Ui::LogsDialog *ui;
   QCPAxisRect *axisRect;
   QCPLegend *rightLegend;
@@ -98,8 +155,30 @@ private:
   qint64 loadElapsedMs = -1;
   qint64 plotElapsedMs = -1;
   qint64 totalElapsedMs = -1;
+  qint64 currentWorkingSetBytes = -1;
   bool measuringLoad = false;
+  QThread *loadThread = nullptr;
+  QTimer *loadProgressTimer = nullptr;
+  std::shared_ptr<LogLoadResult> loadResult;
+  void cancelLoad();
+  void finishLoad(bool success, bool cancelled = false);
+  bool plotInProgress = false;
+  bool plotCancelled = false;
+  bool measurePendingPlot = false;
+  bool pendingCommonAxes = false;
+  QElapsedTimer plotMeasurementTimer;
+  plotsCollection pendingPlots;
+  QVector<int> pendingRows;
+  QVector<int> pendingColumns;
+  QStringList pendingNames;
+  int pendingField = 0;
+  int pendingRow = 0;
+  int pendingRowCount = 0;
+  bool pendingHasSelection = false;
+  void continuePlot();
+  void finishPlot(plotsCollection plots, bool useCommonAxes, bool measureFirstPlot);
   void updateTimingLabel();
+  void updateCurrentMemory();
 
   QVarLengthArray<Qt::GlobalColor> colors;
   QPen pen;
@@ -112,12 +191,11 @@ private:
   QCPItemTracer * cursorB;
   QCPItemStraightLine * cursorLine;
 
-  bool cvsFileParse();
-  QList<QStringList> filterGePoints(const QList<QStringList> & input);
+  QVector<int> filterGePoints();
   void exportToGoogleEarth();
   QDateTime getRecordTimeStamp(int index);
   QString generateDuration(const QDateTime & start, const QDateTime & end);
-  void setFlightSessions();
+  void setFlightSessions(const QVector<int> &sessions);
 
   void addMaxAltitudeMarker(const coords_t & c, QCPGraph * graph);
   void countNumberOfThrows(const coords_t & c, QCPGraph * graph);

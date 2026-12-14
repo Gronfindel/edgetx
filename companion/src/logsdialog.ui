@@ -281,21 +281,46 @@
     </layout>
      </item>
      <item>
-      <widget class="QLabel" name="timingLabel">
+      <layout class="QHBoxLayout" name="metricsLayout">
+       <item>
+        <widget class="QLabel" name="timingLabel">
        <property name="text">
         <string>Load: —    Plot: —    Total: —</string>
        </property>
        <property name="textFormat">
         <enum>Qt::PlainText</enum>
        </property>
-      </widget>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="memoryLabel">
+         <property name="text"><string>RAM: —</string></property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item>
+      <layout class="QHBoxLayout" name="loadProgressLayout">
+       <item>
+        <widget class="QProgressBar" name="loadProgress">
+         <property name="visible"><bool>false</bool></property>
+         <property name="value"><number>0</number></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="cancelLoadButton">
+         <property name="visible"><bool>false</bool></property>
+         <property name="text"><string>Cancel</string></property>
+        </widget>
+       </item>
+      </layout>
      </item>
     </layout>
    </item>
    <item row="6" column="1" rowspan="8">
     <layout class="QHBoxLayout" name="horizontalLayout_4" stretch="5,1">
      <item>
-      <widget class="QTableWidget" name="logTable">
+      <widget class="QTableView" name="logTable">
        <property name="sizePolicy">
         <sizepolicy hsizetype="MinimumExpanding" vsizetype="MinimumExpanding">
          <horstretch>0</horstretch>
@@ -316,12 +341,6 @@
        </property>
        <property name="textElideMode">
         <enum>Qt::ElideNone</enum>
-       </property>
-       <property name="rowCount">
-        <number>0</number>
-       </property>
-       <property name="columnCount">
-        <number>0</number>
        </property>
        <attribute name="verticalHeaderVisible">
         <bool>false</bool>

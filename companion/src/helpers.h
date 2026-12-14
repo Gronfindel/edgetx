@@ -176,10 +176,11 @@ private:
 class GpsLatLonFilter
 {
 public:
-  GpsLatLonFilter() {}
+  GpsLatLonFilter() : hasLast(false), lastLat(0), lastLon(0) {}
   bool isValid(GpsCoord coord);
 
 private:
+  bool hasLast;
   double lastLat;
   double lastLon;
 };

@@ -570,14 +570,15 @@ bool GpsGlitchFilter::isGlitch(GpsCoord coord)
 
 bool GpsLatLonFilter::isValid(GpsCoord coord)
 {
-  if (lastLat == coord.latitude) {
+  if (hasLast && lastLat == coord.latitude) {
     return false;
   }
-  if (lastLon == coord.longitude) {
+  if (hasLast && lastLon == coord.longitude) {
     return false;
   }
   lastLat = coord.latitude;
   lastLon = coord.longitude;
+  hasLast = true;
   return true;
 }
 
@@ -599,6 +600,7 @@ GpsCoord extractGpsCoordinates(const QString & position)
   QStringList parts = position.split(' ');
   if (parts.size() == 2) {
     QString value = parts.at(0).trimmed();
+    if (value.isEmpty()) return result;
     QChar direction = value.at(value.size()-1);
     if (direction == 'E' || direction == 'W') {
       // OpenTX 2.1 format: "NNN.MMM[E|W] NNN.MMM[N|S]" <longitude> <latitude>
